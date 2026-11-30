@@ -40,3 +40,18 @@ export function useUpdateRoom() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["rooms"] }),
   });
 }
+
+export function useDeleteRoom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { count, error: cErr } = await supabase
+        .from("reservations").select("id", { count: "exact", head: true }).eq("room_id", id);
+      if (cErr) throw new Error("Não foi possível verificar as reservas da sala.");
+      if ((count ?? 0) > 0) throw new Error(`Esta sala tem ${count} reserva(s) associada(s). Desative-a em vez de eliminar, para manter o histórico.`);
+      const { error } = await supabase.from("rooms").delete().eq("id", id);
+      if (error) throw new Error("Não foi possível eliminar a sala.");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["rooms"] }),
+  });
+}

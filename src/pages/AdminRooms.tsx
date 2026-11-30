@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useRooms, useCreateRoom, useUpdateRoom } from "@/hooks/useRooms";
+import { useRooms, useCreateRoom, useUpdateRoom, useDeleteRoom } from "@/hooks/useRooms";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 
 interface Room {
   id: string;
@@ -22,6 +22,17 @@ export default function AdminRooms() {
   const { data: rooms, isLoading } = useRooms();
   const createRoom = useCreateRoom();
   const updateRoom = useUpdateRoom();
+  const deleteRoom = useDeleteRoom();
+
+  const handleDelete = async (room: Room) => {
+    if (!window.confirm(`Eliminar a sala "${room.name}"? Esta ação não pode ser anulada.`)) return;
+    try {
+      await deleteRoom.mutateAsync(room.id);
+      toast({ title: "Sala eliminada" });
+    } catch (err) {
+      toast({ title: "Não foi possível eliminar", description: (err as Error).message, variant: "destructive" });
+    }
+  };
   const [dialog, setDialog] = useState<{ open: boolean; mode: "create" | "edit"; room?: Room }>({ open: false, mode: "create" });
   const [form, setForm] = useState({ name: "", description: "", color: "#3B82F6", max_capacity: 0 });
 
@@ -105,6 +116,9 @@ export default function AdminRooms() {
                 <TableCell>
                   <Button variant="ghost" size="sm" onClick={() => openEdit(r)}>
                     <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" aria-label="Eliminar sala" onClick={() => handleDelete(r)} disabled={deleteRoom.isPending}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </TableCell>
               </TableRow>
