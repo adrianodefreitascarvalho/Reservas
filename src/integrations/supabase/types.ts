@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          bool_value: boolean
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          bool_value?: boolean
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          bool_value?: boolean
+          key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       reservations: {
         Row: {
           admin_observations: string | null

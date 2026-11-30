@@ -14,7 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
-import { Pencil, Archive, Eye } from "lucide-react";
+import { Pencil, Archive, Eye, Trash2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { useAllowReservationDelete, useSetAllowReservationDelete } from "@/hooks/useAppSettings";
 import { Reservation } from "@/types";
 import { ReservationEditDialog } from "@/components/ReservationEditDialog";
 
@@ -54,6 +56,36 @@ export default function AdminReservations({ archivedOnly = false }: AdminReserva
   });
 
   const updateReservation = useUpdateReservation();
+  const isAdmin = role === "admin";
+  const { data: allowDelete = false } = useAllowReservationDelete();
+  const setAllowDelete = useSetAllowReservationDelete();
+  const canDelete = isAdmin && allowDelete;
+
+  const toggleAllowDelete = async (v: boolean) => {
+    try {
+      await setAllowDelete.mutateAsync(v);
+      toast({ title: v ? "Eliminação de reservas ativada" : "Eliminação de reservas desativada" });
+    } catch (err) {
+      toast({ title: "Erro", description: (err as Error).message, variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async (r: Reservation) => {
+    if (!window.confirm(`Eliminar definitivamente a reserva de ${r.responsible_name}? Esta ação não pode ser anulada.`)) return;
+    const { error } = await supabase.from("reservations").delete().eq("id", r.id);
+    if (error) {
+      toast({ title: "Não foi possível eliminar", description: "A eliminação pode estar desativada ou ocorreu um erro.", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Reserva eliminada" });
+    qc.invalidateQueries({ queryKey: ["reservations"] });
+  };
+
+  const deleteButton = (r: Reservation) => canDelete && (
+    <Button size="sm" variant="ghost" aria-label="Eliminar reserva" onClick={() => handleDelete(r)}>
+      <Trash2 className="h-4 w-4 text-destructive" />
+    </Button>
+  );
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
@@ -113,7 +145,15 @@ export default function AdminReservations({ archivedOnly = false }: AdminReserva
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">{archivedOnly ? "Reservas Arquivadas" : "Gestão de Reservas"}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold">{archivedOnly ? "Reservas Arquivadas" : "Gestão de Reservas"}</h2>
+        {isAdmin && (
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={allowDelete} onCheckedChange={toggleAllowDelete} disabled={setAllowDelete.isPending} />
+            Permitir eliminar reservas
+          </label>
+        )}
+      </div>
 
       {!archivedOnly ? (
       <Tabs defaultValue="reservations">
@@ -207,6 +247,7 @@ export default function AdminReservations({ archivedOnly = false }: AdminReserva
                               )}
                             </>
                           )}
+                          {deleteButton(r)}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -306,6 +347,7 @@ export default function AdminReservations({ archivedOnly = false }: AdminReserva
                             <Pencil className="h-4 w-4" />
                           )}
                         </Button>
+                        {deleteButton(r)}
                       </TableCell>
                     </TableRow>
                   ))}
